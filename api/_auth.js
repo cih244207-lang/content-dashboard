@@ -29,13 +29,19 @@ function readCookie(req, name) {
   return '';
 }
 
+// 발표용 데모 모드: APP_PASSWORD를 아직 설정하지 않았으면 아무 비밀번호나 받아 줘요.
+// APP_PASSWORD를 설정하면 코드를 고치지 않아도 그 비밀번호만 통과해요.
+function isDemo() {
+  return !password();
+}
+
 function isLoggedIn(req) {
-  if (!password()) return false; // 비밀번호를 설정하지 않았으면 아무도 못 들어와요
   return same(readCookie(req, COOKIE), token());
 }
 
 function checkPassword(input) {
-  return !!password() && same(input, password());
+  if (isDemo()) return String(input).length > 0;
+  return same(input, password());
 }
 
 function loginCookie() {
@@ -46,4 +52,4 @@ function logoutCookie() {
   return `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 }
 
-module.exports = { password, isLoggedIn, checkPassword, loginCookie, logoutCookie };
+module.exports = { password, isDemo, isLoggedIn, checkPassword, loginCookie, logoutCookie };

@@ -11,12 +11,9 @@ function readBody(req) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (!auth.password()) {
-    res.status(200).json({ ok: false, code: 'no_password', error: '아직 비밀번호가 설정되지 않았어요. Vercel 환경 변수 APP_PASSWORD를 넣고 다시 배포해 주세요.' });
-    return;
-  }
   if (req.method === 'GET') {
-    res.status(200).json({ ok: auth.isLoggedIn(req) });
+    // demo: APP_PASSWORD가 없어서 아무 비밀번호나 통과하는 발표용 상태
+    res.status(200).json({ ok: auth.isLoggedIn(req), demo: auth.isDemo() });
     return;
   }
   if (req.method !== 'POST') {
