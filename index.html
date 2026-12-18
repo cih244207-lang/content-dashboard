@@ -50,6 +50,10 @@ select.chip{padding:0 10px}
 .bar .ref{position:absolute;top:-3px;bottom:-3px;border-left:1.5px dashed var(--ink)}
 .bar .val{text-align:right}
 .bar .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar.few{opacity:.5}
+.bar.few .fill{background:var(--ink-muted)}
+.few-head{margin:6px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+.bars .btn2{margin-top:4px;align-self:flex-start}
 .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .muted{color:var(--ink-muted)}
 .small{font-size:12px;line-height:16px}
@@ -132,6 +136,8 @@ const EXAMPLE_DICT = [
 ];
 const BUZZ_KEYWORDS = ['', '커버', '직캠', '리액션'];
 const DAY = 86400000;
+const MIN_N = 3; // 이보다 영상이 적은 팀·유형은 결론 비교에서 빼요
+const BAR_LIMIT = 8; // 그래프에 먼저 보여 줄 막대 수
 
 /* ---------- 저장 (유튜브 숫자는 저장하지 않고, 설정과 직접 고친 분류만 저장) ---------- */
 const store = {
@@ -143,7 +149,7 @@ const S = {
   tab: 'dash',
   mode: store.get('mode', 'fake'),
   handle: store.get('handle', '@thefncofficial'),
-  period: 90, artist: 'all', type: 'all', groupBy: 'type', sort: 'index', limit: 20,
+  period: 90, artist: 'all', type: 'all', groupBy: 'type', sort: 'index', limit: 20, barsAll: false,
   real: { channel: null, videos: [], loadedAt: null, units: 0, loading: false, error: '' },
   fake: null,
   buzz: { kw: '', real: {}, loading: false, error: '', loadedAt: null, units: 0 },
@@ -261,8 +267,9 @@ function view() {
 function groupStats(list, key) {
   const m = new Map();
   list.forEach((v) => { if (!m.has(v[key])) m.set(v[key], []); m.get(v[key]).push(v); });
-  return [...m.entries()].map(([name, vs]) => ({ name, n: vs.length, idx: mean(vs.map((v) => v.index)) }))
-    .filter((g) => g.idx !== null).sort((a, b) => b.idx - a.idx);
+  // 영상이 MIN_N개 미만인 묶음은 "표본 적음"으로 표시하고 맨 아래로 보내요.
+  return [...m.entries()].map(([name, vs]) => ({ name, n: vs.length, idx: mean(vs.map((v) => v.index)), few: vs.length < MIN_N }))
+    .filter((g) => g.idx !== null).sort((a, b) => (a.few - b.few) || (b.idx - a.idx));
 }
 
 /* ---------- 표시 형식 ---------- */
@@ -307,14 +314,18 @@ function conclusion(v) {
   const key = S.groupBy;
   const groups = groupStats(v.filtered.filter((x) => x[key] !== NONE), key);
   if (!v.filtered.length) return '선택한 조건에 맞는 영상이 없어요. 필터를 넓혀 보세요.';
-  const pool = groups.filter((g) => g.n >= 2).length >= 2 ? groups.filter((g) => g.n >= 2) : groups;
-  if (pool.length < 2) {
+  const enough = groups.filter((g) => !g.few);
+  const few = groups.length - enough.length;
+  const unit = key === 'type' ? '유형' : '팀';
+  const note = few ? ` (영상 ${MIN_N}개 미만인 ${few}${unit}은 비교에서 뺐어요.)` : '';
+  if (enough.length < 2) {
     const avg = mean(v.filtered.map((x) => x.index));
-    return `선택한 조건의 영상 ${v.filtered.length}개는 채널 평균의 ${x1(avg)}배 반응을 얻었어요.`;
+    const why = groups.length >= 2 ? ` 영상이 ${MIN_N}개 이상인 ${unit}이 ${enough.length ? '하나뿐' : '없어'}서 ${unit}끼리 비교하지 않았어요. 기간을 넓혀 보세요.` : '';
+    return `선택한 조건의 영상 ${v.filtered.length}개는 채널 평균의 ${x1(avg)}배 반응을 얻었어요.${why}`;
   }
-  const best = pool[0], worst = pool[pool.length - 1];
-  if (key === 'type') return `${periodLabel()} 동안 ${best.name}형 영상의 반응이 채널 평균의 ${x1(best.idx)}배로 가장 좋았어요. ${worst.name}형은 ${x1(worst.idx)}배로 가장 낮았어요.`;
-  return `${periodLabel()} 동안 ${best.name}의 영상 반응이 채널 평균의 ${x1(best.idx)}배로 가장 좋았어요. ${worst.name}의 영상은 ${x1(worst.idx)}배로 가장 낮았어요.`;
+  const best = enough[0], worst = enough[enough.length - 1];
+  if (key === 'type') return `${periodLabel()} 동안 ${best.name}형 영상의 반응이 채널 평균의 ${x1(best.idx)}배로 가장 좋았어요. ${worst.name}형은 ${x1(worst.idx)}배로 가장 낮았어요.${note}`;
+  return `${periodLabel()} 동안 ${best.name}의 영상 반응이 채널 평균의 ${x1(best.idx)}배로 가장 좋았어요. ${worst.name}의 영상은 ${x1(worst.idx)}배로 가장 낮았어요.${note}`;
 }
 function renderDash() {
   const empty = needsData();
@@ -325,7 +336,21 @@ function renderDash() {
   const maxIdx = Math.max(...v.filtered.map((x) => x.index || 0), 0);
   const groups = groupStats(v.filtered.filter((x) => x[S.groupBy] !== NONE), S.groupBy);
   const scale = Math.max(1.2, ...groups.map((g) => g.idx)) * 1.02;
-  const bars = groups.length ? groups.map((g, i) => `<div class="bar"><span class="lab" title="${esc(g.name)}" style="${i === 0 ? 'font-weight:600' : ''}">${esc(g.name)} <span class="muted small">${g.n}</span></span><div class="track"><div class="fill ${i === 0 ? 'top' : ''}" style="width:${(g.idx / scale) * 100}%"></div><div class="ref" style="left:${(1 / scale) * 100}%"></div></div><span class="val num" style="${i === 0 ? 'font-weight:600' : ''}">${x1(g.idx)}</span></div>`).join('') : '<p class="muted small">참여율을 계산할 수 있는 영상이 없어요.</p>';
+  const shown = S.barsAll ? groups : groups.slice(0, BAR_LIMIT);
+  const hidden = groups.length - shown.length;
+  const hasFew = groups.some((g) => g.few);
+  const bar = (g, i) => {
+    const top = i === 0 && !g.few;
+    return `<div class="bar${g.few ? ' few' : ''}"><span class="lab" title="${esc(g.name)}${g.few ? ' · 표본 적음' : ''}" style="${top ? 'font-weight:600' : ''}">${esc(g.name)} <span class="muted small">${g.n}</span></span><div class="track"><div class="fill ${top ? 'top' : ''}" style="width:${(g.idx / scale) * 100}%"></div><div class="ref" style="left:${(1 / scale) * 100}%"></div></div><span class="val num" style="${top ? 'font-weight:600' : ''}">${x1(g.idx)}</span></div>`;
+  };
+  let bars = '';
+  shown.forEach((g, i) => {
+    if (g.few && (i === 0 || !shown[i - 1].few)) bars += `<p class="few-head small muted">영상 ${MIN_N}개 미만 · 참고용</p>`;
+    bars += bar(g, i);
+  });
+  if (!groups.length) bars = '<p class="muted small">참여율을 계산할 수 있는 영상이 없어요.</p>';
+  if (hidden > 0) bars += `<button class="btn2" data-bars-all>${hidden}${S.groupBy === 'type' ? '개 유형' : '팀'} 더 보기</button>`;
+  else if (S.barsAll && groups.length > BAR_LIMIT) bars += '<button class="btn2" data-bars-all>접기</button>';
   return `<div class="stack">${head}
     <div class="lead"><p class="k">한 줄 결론</p><p class="v">${esc(conclusion(v))}</p></div>
     ${unc ? `<button class="notice" data-go="load"><span style="display:flex;align-items:center;gap:8px"><span class="tag">미분류 ${unc}</span>자동 분류 안 된 영상</span><span style="font-weight:600;color:var(--accent)">고치기</span></button>` : ''}
@@ -339,7 +364,7 @@ function renderDash() {
       <div class="row"><h2>${S.groupBy === 'type' ? '유형별' : '아티스트별'} 평균 지수</h2><span class="small muted">점선 = 채널 평균(1.0)</span></div>
       <div class="chips" style="margin-top:8px"><button class="chip" data-group="type" aria-pressed="${S.groupBy === 'type'}">유형별</button><button class="chip" data-group="artist" aria-pressed="${S.groupBy === 'artist'}">아티스트별</button></div>
       <div class="bars">${bars}</div>
-      <p class="small muted" style="margin:10px 0 0">지수 = 영상 참여율 ÷ ${periodLabel()} 채널 평균 참여율(${x1(v.base)}%). 참여율 = (좋아요+댓글) ÷ 조회수.</p>
+      <p class="small muted" style="margin:10px 0 0">지수 = 영상 참여율 ÷ ${periodLabel()} 채널 평균 참여율(${x1(v.base)}%). 참여율 = (좋아요+댓글) ÷ 조회수. 이름 옆 숫자는 영상 수예요.${hasFew ? ` 흐린 막대는 영상이 ${MIN_N}개 미만이라 한 줄 결론에서 뺐어요.` : ''}</p>
     </div>
   </div>`;
 }
@@ -505,7 +530,8 @@ document.addEventListener('click', (e) => {
   if (ds.go) { S.tab = ds.go; render(); window.scrollTo(0, 0); return; }
   if (ds.mode) { setMode(ds.mode); return; }
   if (ds.period !== undefined) { S.period = +ds.period; S.limit = 20; render(); return; }
-  if (ds.group) { S.groupBy = ds.group; render(); return; }
+  if (ds.group) { S.groupBy = ds.group; S.barsAll = false; render(); return; }
+  if ('barsAll' in ds) { S.barsAll = !S.barsAll; render(); return; }
   if (ds.sort) { S.sort = ds.sort; render(); return; }
   if ('more' in ds) { S.limit += 20; render(); return; }
   if (ds.kw !== undefined) { S.buzz.kw = ds.kw; render(); return; }
