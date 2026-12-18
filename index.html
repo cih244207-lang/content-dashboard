@@ -127,6 +127,7 @@ body.locked #banner, body.locked nav.tabs, body.locked #app{display:none}
     <label class="fl">비밀번호
       <span class="pw-wrap"><input class="f" id="pw" type="password" autocomplete="current-password" required><button type="button" id="pw-toggle" aria-pressed="false">보기</button></span>
     </label>
+    <p class="small" id="demo-note" hidden style="background:var(--brand-tint);border-radius:var(--radius-sm);padding:8px 10px">발표용 데모예요. 아무 비밀번호나 넣으면 들어가요.</p>
     <div class="err" id="login-err" role="alert" hidden></div>
     <button class="btn" id="login-btn" type="submit">로그인</button>
     <p class="small muted">비밀번호는 팀 담당자에게 물어보세요. 로그인은 이 기기에서 7일 동안 유지돼요.</p>
@@ -635,8 +636,8 @@ async function checkLogin() {
     startApp(); return;
   }
   if (j.ok) { startApp(); return; }
-  showLogin(j.code === 'no_password' ? j.error : '');
-  if (j.code === 'no_password') { document.getElementById('pw').disabled = true; document.getElementById('login-btn').disabled = true; }
+  showLogin('');
+  document.getElementById('demo-note').hidden = !j.demo;
 }
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
