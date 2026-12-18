@@ -111,7 +111,7 @@ nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1
 <script>
 'use strict';
 /* ---------- 기본값 ---------- */
-const TYPES = ['뮤직비디오', '티저', '챌린지', '라이브 클립', '비하인드', '쇼츠'];
+const TYPES = ['뮤직비디오', '티저', '챌린지', '라이브 클립', '비하인드', '인사·메시지', '쇼츠'];
 const NONE = '미분류';
 const MULTI = '여러 아티스트';
 const FAKE_DICT = [
@@ -128,6 +128,7 @@ const EXAMPLE_DICT = [
   { name: 'SF9', aliases: [] },
   { name: '피원하모니', aliases: ['P1Harmony'] },
   { name: '앰퍼샌드원', aliases: ['AMPERS&ONE', 'AMPERSONE'] },
+  { name: '하이파이유니콘', aliases: ['Hi-Fi Un!corn', 'Hi-Fi Unicorn'] },
 ];
 const BUZZ_KEYWORDS = ['', '커버', '직캠', '리액션'];
 const DAY = 86400000;
@@ -169,7 +170,7 @@ function makeFake() {
   const vids = [];
   let i = 0;
   for (const a of Object.keys(artistBias)) {
-    for (const type of TYPES) {
+    for (const type of Object.keys(prof)) {
       const reps = type === '뮤직비디오' || type === '티저' ? 2 : 1;
       for (let k = 0; k < reps; k++) {
         const p = prof[type];
@@ -196,22 +197,41 @@ const FAKE_BUZZ = {
 };
 
 /* ---------- 분류와 계산 ---------- */
+// 위에서부터 먼저 맞는 유형으로 정해요. "MV Teaser"가 뮤직비디오로 잡히지 않게 티저를 먼저 봐요.
 function autoType(v) {
   const t = v.title.toLowerCase();
-  if (/(^|[^a-z])m\/?v([^a-z]|$)|music video|뮤직비디오/.test(t)) return '뮤직비디오';
-  if (/teaser|티저|trailer|concept/.test(t)) return '티저';
+  if (/teaser|티저|trailer|concept|highlight medley|sampler|pre-listening|mood film|image film|poster|opening sequence|track ?list|coming soon|(^|[^a-z])spot([^a-z]|$)/.test(t)) return '티저';
+  if (/(^|[^a-z])m\/?v([^a-z]|$)|music video|official video|뮤직비디오/.test(t)) return '뮤직비디오';
   if (/challenge|챌린지/.test(t)) return '챌린지';
   if (/(^|[^a-z])live([^a-z]|$)|라이브|stage|performance|무대/.test(t)) return '라이브 클립';
-  if (/behind|비하인드|making|메이킹|vlog|브이로그/.test(t)) return '비하인드';
+  if (/behind|비하인드|making|메이킹|vlog|브이로그|영상 ?일기|크랭크업|다시보기/.test(t)) return '비하인드';
+  if (/message|메시지|인사|new year|새해|추석|한가위|오디션|audition|함께한 \d+년/.test(t)) return '인사·메시지';
   if (/#shorts/.test(t) || (v.seconds > 0 && v.seconds <= 60)) return '쇼츠';
   return NONE;
 }
+// 회사·프로그램 표시처럼 사람이 아닌 대괄호 머리말
+const NOT_PERSON = ['fnc', 'special', 'mv', 'teaser', 'live', 'behind', 'notice', '공지', '스페셜'];
+function nameMatches(d, s) { return [d.name, ...(d.aliases || [])].some((n) => n && s.includes(n.toLowerCase())); }
 function autoArtist(v, dict) {
   const t = v.title.toLowerCase();
-  const hits = dict.filter((d) => [d.name, ...(d.aliases || [])].some((n) => n && t.includes(n.toLowerCase())));
+  // 1) 제목 맨 앞 [이름] 머리말 (예: "[정해인] … Behind Film"). 띄어쓰기 없는 짧은 이름만 사람으로 봐요.
+  const m = v.title.match(/^\s*\[([^\]\s]{1,12})\]/);
+  if (m && !NOT_PERSON.includes(m[1].toLowerCase())) {
+    const head = m[1].toLowerCase();
+    const known = dict.find((d) => nameMatches(d, head));
+    return known ? known.name : m[1];
+  }
+  // 2) 아티스트 사전의 이름·다른 표기
+  const hits = dict.filter((d) => nameMatches(d, t));
   if (hits.length === 1) return hits[0].name;
   if (hits.length > 1) return MULTI;
   return NONE;
+}
+// 필터·고치기 목록에 쓸 이름: 사전 이름 + 머리말로 찾은 이름
+function artistNames(list) {
+  const names = dictFor(S.mode).map((x) => x.name);
+  list.forEach((v) => { if (v.artist !== NONE && v.artist !== MULTI && !names.includes(v.artist)) names.push(v.artist); });
+  return [...names, MULTI, NONE];
 }
 function data() { return S.mode === 'fake' ? S.fake : S.real; }
 function enriched() {
@@ -267,8 +287,7 @@ function statusLine() {
   return `${esc(d.channel ? d.channel.title : '')} · ${hhmm(d.loadedAt)} 불러옴 · 영상 ${d.videos.length}개`;
 }
 function filters(withGroup) {
-  const dict = dictFor(S.mode);
-  const artists = [...dict.map((d) => d.name), MULTI, NONE];
+  const artists = artistNames(enriched());
   const periods = [[30, '최근 30일'], [90, '최근 90일'], [0, '전체 기간']];
   return `<div class="chips">
     <select class="chip" data-f="artist" aria-label="아티스트"><option value="all">전체 아티스트</option>${artists.map((a) => `<option ${S.artist === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
@@ -389,7 +408,7 @@ function renderLoad() {
   const list = enriched().filter((x) => x.artist === NONE || x.type === NONE || x.edited)
     .sort((a, b) => (a.edited - b.edited) || (new Date(b.publishedAt) - new Date(a.publishedAt)));
   const unc = list.filter((x) => x.artist === NONE || x.type === NONE);
-  const artistOpts = [...dict.map((x) => x.name), MULTI, NONE];
+  const artistOpts = artistNames(enriched());
   const item = (x) => `<div class="card" style="display:flex;flex-direction:column;gap:10px;padding:12px">
     <div class="vid">${x.thumb ? `<img class="thumb lg" src="${esc(x.thumb)}" alt="" loading="lazy">` : '<div class="thumb lg"></div>'}<div style="min-width:0"><span class="vt">${esc(x.title)}</span><div class="small muted num">${x.publishedAt.slice(0, 10)} · 조회 ${man(x.views)} ${x.edited ? '· 직접 고침' : [x.artist === NONE ? '<span class="tag">아티스트 미분류</span>' : '', x.type === NONE ? '<span class="tag">유형 미분류</span>' : ''].join(' ')}</div></div></div>
     <div class="grid2"><label class="fs">아티스트<select class="f" data-ovr="artist" data-id="${esc(x.id)}">${artistOpts.map((a) => `<option ${x.artist === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
@@ -408,6 +427,7 @@ function renderLoad() {
     ${Object.keys(ovr).length ? `<button class="btn2" data-reset-ovr>직접 고친 분류 ${Object.keys(ovr).length}개 되돌리기</button>` : ''}
     <div class="card stack" style="gap:8px">
       <div class="row"><h2>아티스트 사전</h2><span class="small muted">제목에서 이 이름을 찾아 분류해요</span></div>
+      <p class="small muted" style="margin:0">제목이 [정해인]처럼 대괄호 이름으로 시작하면 사전에 없어도 그 이름(배우 포함)으로 자동 분류해요.</p>
       <div class="dict small muted"><span>이름</span><span>제목 속 다른 표기 (쉼표로 구분)</span><span></span></div>
       ${dict.map((x, i) => `<div class="dict"><input class="f" data-dict="name" data-i="${i}" value="${esc(x.name)}" aria-label="아티스트 이름"><input class="f" data-dict="aliases" data-i="${i}" value="${esc((x.aliases || []).join(', '))}" aria-label="다른 표기"><button class="icon-btn" data-dict-del="${i}" aria-label="${esc(x.name)} 삭제">×</button></div>`).join('')}
       <div class="chips"><button class="btn2" data-dict-add>+ 아티스트 추가</button>${S.mode === 'real' ? '<button class="btn2" data-dict-example>FNC 예시 넣기</button>' : ''}</div>
