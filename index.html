@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콘텐츠 성과 비교 대시보드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --surface-100:#F7F5F0; --surface-0:#FFFFFF; --line:#E2DED6; --ink:#1B1F24; --ink-muted:#5B6470;
+  --brand:#D9480F; --brand-tint:#FFE8DC; --brand-ink:#B33D0C; --accent:#0B7285; --good:#237032; --good-tint:#E3F3E6;
+  --space-1:4px; --space-2:8px; --space-4:16px; --space-6:24px;
+  --radius-sm:6px; --radius-md:12px; --radius-pill:999px;
+  --font:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-100);color:var(--ink);font:400 15px/22px var(--font);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1080px;margin:0 auto;padding:20px var(--space-4) 96px}
+.banner{background:var(--brand-tint);color:var(--ink);font-size:13px;line-height:18px;text-align:center;padding:6px var(--space-4)}
+.banner button{background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer;padding:0 0 0 6px;text-decoration:underline}
+.eyebrow{margin:0;font-size:13px;line-height:18px;color:var(--ink-muted)}
+h1{margin:2px 0 0;font-size:26px;line-height:34px;font-weight:700}
+h2{margin:0;font-size:16px;line-height:24px;font-weight:700}
+.stack{display:flex;flex-direction:column;gap:14px}
+.chips{display:flex;gap:var(--space-2);flex-wrap:wrap}
+.chip{height:32px;padding:0 14px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface-0);font-size:13px;font-weight:500;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-tint)}
+select.chip{padding:0 10px}
+.card{background:var(--surface-0);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px}
+.lead{background:var(--brand-tint);border-radius:var(--radius-md);padding:14px var(--space-4)}
+.lead .k{margin:0;font-size:13px;line-height:18px;font-weight:600;color:var(--brand-ink)}
+.lead .v{margin:6px 0 0;font-size:16px;line-height:24px;font-weight:600}
+.notice{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 14px;background:var(--surface-0);border:1px solid var(--line);border-radius:var(--radius-md);text-decoration:none;color:var(--ink);font-size:14px;cursor:pointer;width:100%;text-align:left}
+.tag{display:inline-block;padding:2px 8px;border-radius:var(--radius-sm);background:var(--brand-tint);font-size:12px;line-height:16px;font-weight:700;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+.stat{display:flex;flex-direction:column;gap:2px;padding:10px 14px}
+.stat .l{font-size:13px;line-height:18px;color:var(--ink-muted)}
+.stat .n{font-size:24px;line-height:30px;font-weight:700}
+.stat .u{font-size:14px;font-weight:500;color:var(--ink-muted)}
+.bars{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.bar{display:grid;grid-template-columns:96px minmax(0,1fr) 40px;align-items:center;gap:8px;font-size:13px;line-height:18px}
+.bar .track{position:relative;height:16px}
+.bar .fill{height:16px;border-radius:var(--radius-sm);background:var(--accent);min-width:2px}
+.bar .fill.top{background:var(--brand)}
+.bar .ref{position:absolute;top:-3px;bottom:-3px;border-left:1.5px dashed var(--ink)}
+.bar .val{text-align:right}
+.bar .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.muted{color:var(--ink-muted)}
+.small{font-size:12px;line-height:16px}
+table.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;background:var(--surface-0);border:1px solid var(--line);border-radius:var(--radius-md)}
+.t th,.t td{border-bottom:1px solid var(--line);vertical-align:top}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:none}
+.t thead th{padding:10px 8px;text-align:left;font-size:12px;line-height:16px;font-weight:600;color:var(--ink-muted)}
+.t td,.t tbody th{padding:10px 8px;text-align:left;font-weight:400}
+.medal{width:28px;height:28px;border-radius:var(--radius-pill);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.rank{width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--ink-muted)}
+.vid{display:flex;gap:8px;align-items:flex-start}
+.thumb{flex:0 0 40px;height:23px;border-radius:var(--radius-sm);background:var(--line);object-fit:cover}
+.thumb.lg{flex-basis:64px;height:36px}
+.vt{font-size:14px;line-height:20px;font-weight:600;color:var(--ink);text-decoration:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+a.vt:hover{text-decoration:underline}
+.badge{display:inline-block;padding:2px 8px;border-radius:var(--radius-sm);font-size:13px;line-height:18px;font-weight:700;white-space:nowrap}
+.badge.up{background:var(--good-tint);color:var(--good)}
+.badge.down{background:var(--surface-100);color:var(--ink-muted);font-weight:600}
+.btn{height:48px;border-radius:var(--radius-md);border:none;background:var(--brand);color:#fff;font-size:16px;font-weight:700;cursor:pointer;padding:0 var(--space-4)}
+.btn:disabled{opacity:.6;cursor:default}
+.btn2{height:44px;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--surface-0);font-size:14px;font-weight:600;cursor:pointer;padding:0 14px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;background:var(--surface-0)}
+.seg button{height:40px;border:none;background:var(--surface-0);font-size:14px;font-weight:500;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff;font-weight:600}
+.f{width:100%;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-0);font-size:14px}
+label.fl{display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:18px;font-weight:600}
+label.fs{display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:16px;color:var(--ink-muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2)}
+.err{background:#FDECEC;border:1px solid #F3C4C4;border-radius:var(--radius-md);padding:10px 14px;font-size:14px;color:#8A1C1C}
+.split{display:flex;height:10px;border-radius:var(--radius-pill);overflow:hidden;background:var(--line)}
+.split .o{background:var(--brand)} .split .x{background:var(--accent)}
+.dict{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 44px;gap:6px;align-items:center}
+.icon-btn{width:44px;height:44px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-0);cursor:pointer;font-size:18px;line-height:1}
+.empty{padding:24px;text-align:center;color:var(--ink-muted)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;height:64px;background:var(--surface-0);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:5}
+nav.tabs button{border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted);cursor:pointer}
+nav.tabs button[aria-current="page"]{color:var(--brand);font-weight:700}
+nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (min-width:768px){
+  nav.tabs{position:sticky;top:0;bottom:auto;height:56px;border-top:none;border-bottom:1px solid var(--line);grid-template-columns:repeat(4,140px);justify-content:center}
+  nav.tabs button{flex-direction:row;gap:6px;font-size:14px}
+  .wrap{padding-bottom:40px}
+  .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .dash-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+  .buzz-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<nav class="tabs" aria-label="주요 화면">
+  <button data-tab="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>대시보드</button>
+  <button data-tab="rank"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>순위표</button>
+  <button data-tab="buzz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>버즈</button>
+  <button data-tab="load"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>불러오기</button>
+</nav>
+<main class="wrap" id="app" aria-live="polite"></main>
+
+<script>
+'use strict';
+/* ---------- 기본값 ---------- */
+const TYPES = ['뮤직비디오', '티저', '챌린지', '라이브 클립', '비하인드', '쇼츠'];
+const NONE = '미분류';
+const MULTI = '여러 아티스트';
+const FAKE_DICT = [
+  { name: 'A밴드', aliases: ['A BAND'] },
+  { name: 'B밴드', aliases: ['B BAND'] },
+  { name: 'C그룹', aliases: ['C GROUP'] },
+  { name: 'D그룹', aliases: ['D GROUP'] },
+];
+// 실제 채널용 예시. 현재 소속 여부는 직접 확인하고 고쳐 쓰세요.
+const EXAMPLE_DICT = [
+  { name: 'FT아일랜드', aliases: ['FTISLAND', 'FT ISLAND'] },
+  { name: '씨엔블루', aliases: ['CNBLUE'] },
+  { name: '엔플라잉', aliases: ['N.Flying', 'NFlying'] },
+  { name: 'SF9', aliases: [] },
+  { name: '피원하모니', aliases: ['P1Harmony'] },
+  { name: '앰퍼샌드원', aliases: ['AMPERS&ONE', 'AMPERSONE'] },
+];
+const BUZZ_KEYWORDS = ['', '커버', '직캠', '리액션'];
+const DAY = 86400000;
+
+/* ---------- 저장 (유튜브 숫자는 저장하지 않고, 설정과 직접 고친 분류만 저장) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cd.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('cd.' + k, JSON.stringify(v)); } catch (e) { /* 저장 불가 환경 */ } },
+};
+
+const S = {
+  tab: 'dash',
+  mode: store.get('mode', 'fake'),
+  handle: store.get('handle', '@thefncofficial'),
+  period: 90, artist: 'all', type: 'all', groupBy: 'type', sort: 'index', limit: 20,
+  real: { channel: null, videos: [], loadedAt: null, units: 0, loading: false, error: '' },
+  fake: null,
+  buzz: { kw: '', real: {}, loading: false, error: '', loadedAt: null, units: 0 },
+};
+
+function dictFor(mode) { return store.get('dict.' + mode, mode === 'fake' ? FAKE_DICT : []); }
+function overridesFor(mode) { return store.get('ovr.' + mode, {}); }
+
+/* ---------- 가짜 데이터 ---------- */
+function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+function makeFake() {
+  const r = rng(20261218);
+  const songs = ['Starlight', 'Blue Hour', '여름밤', 'Runaway', '두 번째 계절', 'Echo'];
+  const prof = {
+    '뮤직비디오': { v: [1800000, 5200000], er: 4.4, t: (a, s) => `${a} '${s}' M/V`, sec: 220 },
+    '티저': { v: [180000, 650000], er: 3.9, t: (a, s) => `${a} '${s}' Teaser`, sec: 35 },
+    '챌린지': { v: [300000, 1500000], er: 7.8, t: (a) => `${a} 포인트 안무 Challenge`, sec: 28 },
+    '라이브 클립': { v: [150000, 700000], er: 5.4, t: (a, s) => `${a} '${s}' Live Clip`, sec: 240 },
+    '비하인드': { v: [80000, 350000], er: 6.4, t: (a, s) => `${a} '${s}' 녹음실 Behind`, sec: 610 },
+    '쇼츠': { v: [200000, 1200000], er: 6.9, t: (a) => `${a} 오늘의 한 장면 #shorts`, sec: 22 },
+  };
+  const artistBias = { 'A밴드': 1.1, 'B밴드': 0.85, 'C그룹': 0.95, 'D그룹': 1.15 };
+  const now = Date.now();
+  const vids = [];
+  let i = 0;
+  for (const a of Object.keys(artistBias)) {
+    for (const type of TYPES) {
+      const reps = type === '뮤직비디오' || type === '티저' ? 2 : 1;
+      for (let k = 0; k < reps; k++) {
+        const p = prof[type];
+        const song = songs[Math.floor(r() * songs.length)];
+        const views = Math.round(p.v[0] + r() * (p.v[1] - p.v[0]));
+        const er = p.er * artistBias[a] * (0.75 + r() * 0.5) / 100;
+        const likes = Math.round(views * er * 0.94);
+        const comments = Math.round(views * er * 0.06);
+        const age = Math.floor(2 + r() * 175);
+        vids.push({ id: 'fake' + (i++), title: p.t(a, song), publishedAt: new Date(now - age * DAY).toISOString(), channelId: 'fake-ch', channelTitle: '가상 공식 채널', seconds: p.sec, views, likes, comments, thumb: '' });
+      }
+    }
+  }
+  vids.push({ id: 'fake' + (i++), title: '2026 연말 인사 영상', publishedAt: new Date(now - 3 * DAY).toISOString(), channelId: 'fake-ch', channelTitle: '가상 공식 채널', seconds: 95, views: 180000, likes: 9100, comments: 820, thumb: '' });
+  vids.push({ id: 'fake' + (i++), title: 'Studio Session #3', publishedAt: new Date(now - 8 * DAY).toISOString(), channelId: 'fake-ch', channelTitle: '가상 공식 채널', seconds: 420, views: 90000, likes: 5200, comments: 310, thumb: '' });
+  vids.push({ id: 'fake' + (i++), title: '[Special] 팬미팅 스케치', publishedAt: new Date(now - 20 * DAY).toISOString(), channelId: 'fake-ch', channelTitle: '가상 공식 채널', seconds: 300, views: 140000, likes: null, comments: 640, thumb: '' });
+  return { channel: { id: 'fake-ch', title: '가상 공식 채널', handle: '@fake' }, videos: vids, loadedAt: new Date(), units: 0, loading: false, error: '' };
+}
+const FAKE_BUZZ = {
+  'D그룹': { count: 132, views: 4100000, official: 0.18, top: [{ title: 'D그룹 포인트 안무 커버', ch: '팬 채널', days: 3, views: 460000 }] },
+  'A밴드': { count: 96, views: 2300000, official: 0.24, top: [{ title: 'A밴드 페스티벌 직캠', ch: '팬 채널', days: 5, views: 210000 }] },
+  'C그룹': { count: 74, views: 1500000, official: 0.31, top: [{ title: 'C그룹 신곡 리액션', ch: '미디어 채널', days: 6, views: 120000 }] },
+  'B밴드': { count: 41, views: 620000, official: 0.45, top: [{ title: 'B밴드 합주 커버', ch: '팬 채널', days: 2, views: 48000 }] },
+};
+
+/* ---------- 분류와 계산 ---------- */
+function autoType(v) {
+  const t = v.title.toLowerCase();
+  if (/(^|[^a-z])m\/?v([^a-z]|$)|music video|뮤직비디오/.test(t)) return '뮤직비디오';
+  if (/teaser|티저|trailer|concept/.test(t)) return '티저';
+  if (/challenge|챌린지/.test(t)) return '챌린지';
+  if (/(^|[^a-z])live([^a-z]|$)|라이브|stage|performance|무대/.test(t)) return '라이브 클립';
+  if (/behind|비하인드|making|메이킹|vlog|브이로그/.test(t)) return '비하인드';
+  if (/#shorts/.test(t) || (v.seconds > 0 && v.seconds <= 60)) return '쇼츠';
+  return NONE;
+}
+function autoArtist(v, dict) {
+  const t = v.title.toLowerCase();
+  const hits = dict.filter((d) => [d.name, ...(d.aliases || [])].some((n) => n && t.includes(n.toLowerCase())));
+  if (hits.length === 1) return hits[0].name;
+  if (hits.length > 1) return MULTI;
+  return NONE;
+}
+function data() { return S.mode === 'fake' ? S.fake : S.real; }
+function enriched() {
+  const d = data();
+  const dict = dictFor(S.mode);
+  const ovr = overridesFor(S.mode);
+  const now = Date.now();
+  return d.videos.map((v) => {
+    const o = ovr[v.id] || {};
+    const artist = o.artist || autoArtist(v, dict);
+    const type = o.type || autoType(v);
+    const er = v.likes !== null && v.views > 0 ? ((v.likes + (v.comments || 0)) / v.views) * 100 : null;
+    const days = Math.max(1, Math.ceil((now - new Date(v.publishedAt).getTime()) / DAY));
+    return { ...v, artist, type, er, days, daily: (v.views || 0) / days, edited: !!(o.artist || o.type) };
+  });
+}
+function mean(xs) { const a = xs.filter((x) => x !== null && !Number.isNaN(x)); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; }
+function view() {
+  const all = enriched();
+  const now = Date.now();
+  const inPeriod = S.period ? all.filter((v) => now - new Date(v.publishedAt).getTime() <= S.period * DAY) : all;
+  const base = mean(inPeriod.map((v) => v.er));
+  inPeriod.forEach((v) => { v.index = v.er !== null && base ? v.er / base : null; });
+  const filtered = inPeriod.filter((v) => (S.artist === 'all' || v.artist === S.artist) && (S.type === 'all' || v.type === S.type));
+  return { all, inPeriod, filtered, base };
+}
+function groupStats(list, key) {
+  const m = new Map();
+  list.forEach((v) => { if (!m.has(v[key])) m.set(v[key], []); m.get(v[key]).push(v); });
+  return [...m.entries()].map(([name, vs]) => ({ name, n: vs.length, idx: mean(vs.map((v) => v.index)) }))
+    .filter((g) => g.idx !== null).sort((a, b) => b.idx - a.idx);
+}
+
+/* ---------- 표시 형식 ---------- */
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function man(n) {
+  if (n === null || n === undefined) return '-';
+  if (n >= 1e8) return (n / 1e8).toFixed(1).replace(/\.0$/, '') + '억';
+  if (n >= 1e7) return Math.round(n / 1e4).toLocaleString('ko-KR') + '만';
+  if (n >= 1e4) return (n / 1e4).toFixed(1).replace(/\.0$/, '') + '만';
+  return Math.round(n).toLocaleString('ko-KR');
+}
+function x1(n) { return n === null || n === undefined ? '-' : n.toFixed(1); }
+function periodLabel() { return S.period ? `최근 ${S.period}일` : '전체 기간'; }
+function hhmm(d) { return d ? new Date(d).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''; }
+
+/* ---------- 화면 ---------- */
+function statusLine() {
+  const d = data();
+  if (S.mode === 'fake') return `가짜 데이터 · 영상 ${d.videos.length}개`;
+  if (d.loading) return '불러오는 중…';
+  if (!d.loadedAt) return '아직 불러오지 않았어요';
+  return `${esc(d.channel ? d.channel.title : '')} · ${hhmm(d.loadedAt)} 불러옴 · 영상 ${d.videos.length}개`;
+}
+function filters(withGroup) {
+  const dict = dictFor(S.mode);
+  const artists = [...dict.map((d) => d.name), MULTI, NONE];
+  const periods = [[30, '최근 30일'], [90, '최근 90일'], [0, '전체 기간']];
+  return `<div class="chips">
+    <select class="chip" data-f="artist" aria-label="아티스트"><option value="all">전체 아티스트</option>${artists.map((a) => `<option ${S.artist === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+    <select class="chip" data-f="type" aria-label="유형"><option value="all">전체 유형</option>${[...TYPES, NONE].map((t) => `<option ${S.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    ${periods.map(([p, l]) => `<button class="chip" data-period="${p}" aria-pressed="${S.period === p}">${l}</button>`).join('')}
+  </div>`;
+}
+function needsData() {
+  const d = data();
+  if (S.mode === 'real' && !d.videos.length) {
+    if (d.loading) return '<div class="card empty">채널 영상을 불러오는 중이에요…</div>';
+    return `<div class="card empty">${d.error ? esc(d.error) + '<br><br>' : ''}아직 불러온 영상이 없어요.<br><br><button class="btn2" data-go="load">불러오기 화면으로</button></div>`;
+  }
+  return '';
+}
+function conclusion(v) {
+  const key = S.groupBy;
+  const groups = groupStats(v.filtered.filter((x) => x[key] !== NONE), key);
+  if (!v.filtered.length) return '선택한 조건에 맞는 영상이 없어요. 필터를 넓혀 보세요.';
+  const pool = groups.filter((g) => g.n >= 2).length >= 2 ? groups.filter((g) => g.n >= 2) : groups;
+  if (pool.length < 2) {
+    const avg = mean(v.filtered.map((x) => x.index));
+    return `선택한 조건의 영상 ${v.filtered.length}개는 채널 평균의 ${x1(avg)}배 반응을 얻었어요.`;
+  }
+  const best = pool[0], worst = pool[pool.length - 1];
+  if (key === 'type') return `${periodLabel()} 동안 ${best.name}형 영상의 반응이 채널 평균의 ${x1(best.idx)}배로 가장 좋았어요. ${worst.name}형은 ${x1(worst.idx)}배로 가장 낮았어요.`;
+  return `${periodLabel()} 동안 ${best.name}의 영상 반응이 채널 평균의 ${x1(best.idx)}배로 가장 좋았어요. ${worst.name}의 영상은 ${x1(worst.idx)}배로 가장 낮았어요.`;
+}
+function renderDash() {
+  const empty = needsData();
+  const head = `<div><p class="eyebrow">${statusLine()}</p><h1>채널 성과 한눈에</h1></div>${filters()}`;
+  if (empty) return `<div class="stack">${head}${empty}</div>`;
+  const v = view();
+  const unc = v.all.filter((x) => x.artist === NONE || x.type === NONE).length;
+  const maxIdx = Math.max(...v.filtered.map((x) => x.index || 0), 0);
+  const groups = groupStats(v.filtered.filter((x) => x[S.groupBy] !== NONE), S.groupBy);
+  const scale = Math.max(1.2, ...groups.map((g) => g.idx)) * 1.02;
+  const bars = groups.length ? groups.map((g, i) => `<div class="bar"><span class="lab" title="${esc(g.name)}" style="${i === 0 ? 'font-weight:600' : ''}">${esc(g.name)} <span class="muted small">${g.n}</span></span><div class="track"><div class="fill ${i === 0 ? 'top' : ''}" style="width:${(g.idx / scale) * 100}%"></div><div class="ref" style="left:${(1 / scale) * 100}%"></div></div><span class="val num" style="${i === 0 ? 'font-weight:600' : ''}">${x1(g.idx)}</span></div>`).join('') : '<p class="muted small">참여율을 계산할 수 있는 영상이 없어요.</p>';
+  return `<div class="stack">${head}
+    <div class="lead"><p class="k">한 줄 결론</p><p class="v">${esc(conclusion(v))}</p></div>
+    ${unc ? `<button class="notice" data-go="load"><span style="display:flex;align-items:center;gap:8px"><span class="tag">미분류 ${unc}</span>자동 분류 안 된 영상</span><span style="font-weight:600;color:var(--accent)">고치기</span></button>` : ''}
+    <div class="stats">
+      <div class="card stat"><span class="l">영상 수</span><span class="n num">${v.filtered.length}<span class="u"> 개</span></span></div>
+      <div class="card stat"><span class="l">총 조회수</span><span class="n num">${man(v.filtered.reduce((s, x) => s + (x.views || 0), 0))}</span></div>
+      <div class="card stat"><span class="l">채널 평균 참여율</span><span class="n num">${x1(v.base)}<span class="u"> %</span></span></div>
+      <div class="card stat"><span class="l">최고 지수</span><span class="n num">${x1(maxIdx || null)}<span class="u"> 배</span></span></div>
+    </div>
+    <div class="card">
+      <div class="row"><h2>${S.groupBy === 'type' ? '유형별' : '아티스트별'} 평균 지수</h2><span class="small muted">점선 = 채널 평균(1.0)</span></div>
+      <div class="chips" style="margin-top:8px"><button class="chip" data-group="type" aria-pressed="${S.groupBy === 'type'}">유형별</button><button class="chip" data-group="artist" aria-pressed="${S.groupBy === 'artist'}">아티스트별</button></div>
+      <div class="bars">${bars}</div>
+      <p class="small muted" style="margin:10px 0 0">지수 = 영상 참여율 ÷ ${periodLabel()} 채널 평균 참여율(${x1(v.base)}%). 참여율 = (좋아요+댓글) ÷ 조회수.</p>
+    </div>
+  </div>`;
+}
+function renderRank() {
+  const empty = needsData();
+  const sorts = [['index', '지수 순'], ['daily', '하루 조회수 순'], ['new', '최신 순']];
+  const v = empty ? null : view();
+  const head = `<div><p class="eyebrow">채널 평균 대비 지수 순 · ${periodLabel()}${v ? ` ${v.filtered.length}개` : ''}</p><h1>성과 순위표</h1></div>${filters()}
+    <div class="chips">${sorts.map(([k, l]) => `<button class="chip" data-sort="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join('')}</div>`;
+  if (empty) return `<div class="stack">${head}${empty}</div>`;
+  const list = [...v.filtered].sort((a, b) => {
+    if (S.sort === 'daily') return b.daily - a.daily;
+    if (S.sort === 'new') return new Date(b.publishedAt) - new Date(a.publishedAt);
+    return (b.index ?? -1) - (a.index ?? -1);
+  });
+  const medals = ['var(--brand)', 'var(--accent)', 'var(--ink)'];
+  const rows = list.slice(0, S.limit).map((x, i) => {
+    const rank = i < 3 ? `<div class="medal" style="background:${medals[i]}">${i + 1}</div>` : `<div class="rank">${i + 1}</div>`;
+    const thumb = x.thumb ? `<img class="thumb" src="${esc(x.thumb)}" alt="" loading="lazy">` : '<div class="thumb"></div>';
+    const title = S.mode === 'real' ? `<a class="vt" href="https://www.youtube.com/watch?v=${esc(x.id)}" target="_blank" rel="noopener">${esc(x.title)}</a>` : `<span class="vt">${esc(x.title)}</span>`;
+    const badge = x.index === null ? '<span class="badge down">-</span>' : `<span class="badge ${x.index >= 1 ? 'up' : 'down'}">${x1(x.index)}배</span>`;
+    return `<tr><td style="padding-left:12px">${rank}</td><th scope="row"><div class="vid">${thumb}<div style="min-width:0">${title}<div class="small muted">${esc(x.artist)} · ${esc(x.type)}</div><div class="small muted num">하루 ${man(x.daily)} · ${x.er === null ? '좋아요 숨김' : x1(x.er) + '%'}</div></div></div></th><td class="num" style="text-align:right;padding-right:12px">${badge}</td></tr>`;
+  }).join('');
+  return `<div class="stack">${head}
+    ${list.length ? `<table class="t"><thead><tr><th scope="col" style="width:14%;padding-left:12px">순위</th><th scope="col" style="width:62%">영상</th><th scope="col" style="width:24%;text-align:right;padding-right:12px">지수</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="card empty">조건에 맞는 영상이 없어요.</div>'}
+    ${list.length > S.limit ? `<button class="btn2" data-more>${list.length - S.limit}개 더 보기</button>` : ''}
+  </div>`;
+}
+function buzzData() {
+  if (S.mode === 'fake') return FAKE_BUZZ;
+  return S.buzz.real;
+}
+function renderBuzz() {
+  const dict = dictFor(S.mode);
+  const cost = dict.length * 101;
+  const head = `<div><p class="eyebrow">최근 7일 · 검색어별 상위 50개 표본 · 하루 1회 갱신 권장</p><h1>검색어 버즈</h1></div>
+    <div class="chips">${BUZZ_KEYWORDS.map((k) => `<button class="chip" data-kw="${esc(k)}" aria-pressed="${S.buzz.kw === k}">${k ? '+ ' + k : '아티스트 이름만'}</button>`).join('')}</div>`;
+  let body = '';
+  if (S.mode === 'real') {
+    if (!dict.length) return `<div class="stack">${head}<div class="card empty">검색할 아티스트가 없어요. 불러오기 화면의 아티스트 사전에 먼저 추가해 주세요.<br><br><button class="btn2" data-go="load">아티스트 사전 열기</button></div></div>`;
+    body += `<div class="card"><div class="row"><span>아티스트 ${dict.length}팀 × 검색 1회</span><span class="small muted num">사용량 약 ${cost.toLocaleString('ko-KR')} / 10,000</span></div>
+      <button class="btn" style="width:100%;margin-top:10px" data-buzz ${S.buzz.loading ? 'disabled' : ''}>${S.buzz.loading ? '검색하는 중…' : '버즈 불러오기'}</button>
+      ${S.buzz.loadedAt ? `<p class="small muted" style="margin:8px 0 0">${hhmm(S.buzz.loadedAt)} 불러옴 · 검색어 “${esc(S.buzz.kwLoaded || '이름만')}”</p>` : ''}</div>`;
+    if (S.buzz.error) body += `<div class="err">${esc(S.buzz.error)}</div>`;
+  }
+  const bd = buzzData();
+  const names = Object.keys(bd).sort((a, b) => bd[b].views - bd[a].views);
+  if (names.length) {
+    body += `<div class="grid2 buzz-grid">${names.map((n) => {
+      const b = bd[n];
+      const o = Math.round(b.official * 100);
+      return `<div class="card" style="display:flex;flex-direction:column;gap:6px;padding:12px"><span style="font-size:15px;line-height:22px;font-weight:700">${esc(n)}</span><span class="num" style="font-size:13px;line-height:18px;color:var(--ink-muted)">영상 <b style="color:var(--ink)">${b.count}</b> · 조회 <b style="color:var(--ink)">${man(b.views)}</b></span><div class="split" role="img" aria-label="공식 ${o}%, 팬·미디어 ${100 - o}%"><div class="o" style="width:${o}%"></div><div class="x" style="width:${100 - o}%"></div></div><span class="small muted num">공식 ${o}% · 팬·미디어 ${100 - o}%</span></div>`;
+    }).join('')}</div>`;
+    const fans = names.flatMap((n) => bd[n].top || []).sort((a, b) => b.views - a.views).slice(0, 5);
+    if (fans.length) body += `<div class="card"><h2>반응이 큰 팬·미디어 영상</h2><div class="stack" style="gap:10px;margin-top:10px">${fans.map((f) => `<div class="vid">${f.thumb ? `<img class="thumb lg" src="${esc(f.thumb)}" alt="" loading="lazy">` : '<div class="thumb lg"></div>'}<div style="min-width:0">${f.id ? `<a class="vt" href="https://www.youtube.com/watch?v=${esc(f.id)}" target="_blank" rel="noopener">${esc(f.title)}</a>` : `<span class="vt">${esc(f.title)}</span>`}<div class="small muted num">${esc(f.ch)} · ${f.days}일 전 · 조회 ${man(f.views)}</div></div></div>`).join('')}</div></div>`;
+    body += '<p class="small muted" style="margin:0">검색 결과 상위 50개만 센 표본이라 전체 영상 수가 아니에요. 이름이 흔한 단어면 관련 없는 영상이 섞일 수 있어요.</p>';
+  } else if (S.mode === 'real' && !S.buzz.loading) {
+    body += '<div class="card empty">아직 불러온 버즈가 없어요.</div>';
+  }
+  return `<div class="stack">${head}${body}</div>`;
+}
+function renderLoad() {
+  const d = data();
+  const dict = dictFor(S.mode);
+  const ovr = overridesFor(S.mode);
+  const list = enriched().filter((x) => x.artist === NONE || x.type === NONE || x.edited)
+    .sort((a, b) => (a.edited - b.edited) || (new Date(b.publishedAt) - new Date(a.publishedAt)));
+  const unc = list.filter((x) => x.artist === NONE || x.type === NONE);
+  const artistOpts = [...dict.map((x) => x.name), MULTI, NONE];
+  const item = (x) => `<div class="card" style="display:flex;flex-direction:column;gap:10px;padding:12px">
+    <div class="vid">${x.thumb ? `<img class="thumb lg" src="${esc(x.thumb)}" alt="" loading="lazy">` : '<div class="thumb lg"></div>'}<div style="min-width:0"><span class="vt">${esc(x.title)}</span><div class="small muted num">${x.publishedAt.slice(0, 10)} · 조회 ${man(x.views)} ${x.edited ? '· 직접 고침' : [x.artist === NONE ? '<span class="tag">아티스트 미분류</span>' : '', x.type === NONE ? '<span class="tag">유형 미분류</span>' : ''].join(' ')}</div></div></div>
+    <div class="grid2"><label class="fs">아티스트<select class="f" data-ovr="artist" data-id="${esc(x.id)}">${artistOpts.map((a) => `<option ${x.artist === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+    <label class="fs">유형<select class="f" data-ovr="type" data-id="${esc(x.id)}">${[...TYPES, NONE].map((t) => `<option ${x.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div></div>`;
+  return `<div class="stack">
+    <div><p class="eyebrow">유튜브 공식 API로 공개 숫자만 불러와요</p><h1>불러오기 · 분류</h1></div>
+    <div class="seg" role="group" aria-label="데이터 모드"><button data-mode="real" aria-pressed="${S.mode === 'real'}">실제 채널</button><button data-mode="fake" aria-pressed="${S.mode === 'fake'}">가짜 데이터</button></div>
+    ${S.mode === 'real' ? `<div class="stack" style="gap:8px">
+      <label class="fl">채널 주소<input class="f" id="handle" value="${esc(S.handle)}" placeholder="@채널핸들 또는 youtube.com/@채널핸들" autocomplete="off"></label>
+      <button class="btn" data-load ${d.loading ? 'disabled' : ''}>${d.loading ? '불러오는 중…' : '지금 불러오기'}</button>
+      <p class="small muted num" style="margin:0">${d.loadedAt ? `${hhmm(d.loadedAt)} 불러옴 · 영상 ${d.videos.length}개 · 이번 사용량 ${d.units} / 10,000` : '최근 업로드 300개까지 불러와요 (사용량 약 13)'}</p>
+      ${d.error ? `<div class="err">${esc(d.error)}</div>` : ''}
+    </div>` : `<div class="card small muted">가짜 데이터 모드예요. 가상 아티스트 4팀의 영상 ${d.videos.length}개로 앱을 써 볼 수 있어요. 공개 주소에서 발표할 때는 이 모드를 쓰세요.</div>`}
+    <div class="row"><h2>미분류 영상 ${unc.length}개</h2><span class="small muted">고친 분류만 이 브라우저에 저장돼요</span></div>
+    ${list.length ? list.slice(0, 30).map(item).join('') : `<div class="card empty">${d.videos.length ? '모든 영상이 분류됐어요.' : '영상을 불러오면 자동 분류가 안 된 영상이 여기에 나와요.'}</div>`}
+    ${Object.keys(ovr).length ? `<button class="btn2" data-reset-ovr>직접 고친 분류 ${Object.keys(ovr).length}개 되돌리기</button>` : ''}
+    <div class="card stack" style="gap:8px">
+      <div class="row"><h2>아티스트 사전</h2><span class="small muted">제목에서 이 이름을 찾아 분류해요</span></div>
+      <div class="dict small muted"><span>이름</span><span>제목 속 다른 표기 (쉼표로 구분)</span><span></span></div>
+      ${dict.map((x, i) => `<div class="dict"><input class="f" data-dict="name" data-i="${i}" value="${esc(x.name)}" aria-label="아티스트 이름"><input class="f" data-dict="aliases" data-i="${i}" value="${esc((x.aliases || []).join(', '))}" aria-label="다른 표기"><button class="icon-btn" data-dict-del="${i}" aria-label="${esc(x.name)} 삭제">×</button></div>`).join('')}
+      <div class="chips"><button class="btn2" data-dict-add>+ 아티스트 추가</button>${S.mode === 'real' ? '<button class="btn2" data-dict-example>FNC 예시 넣기</button>' : ''}</div>
+      ${S.mode === 'real' ? '<p class="small muted" style="margin:0">예시는 참고용이에요. 현재 소속 아티스트와 표기는 직접 확인해 고쳐 주세요.</p>' : ''}
+    </div>
+  </div>`;
+}
+function render() {
+  document.querySelectorAll('nav.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === S.tab ? 'page' : 'false'));
+  document.getElementById('banner').innerHTML = S.mode === 'fake' ? '<div class="banner">가짜 데이터로 보는 중이에요<button data-mode="real">실제 채널로 바꾸기</button></div>' : '';
+  const app = document.getElementById('app');
+  app.innerHTML = { dash: renderDash, rank: renderRank, buzz: renderBuzz, load: renderLoad }[S.tab]();
+}
+
+/* ---------- 서버 함수 호출 ---------- */
+async function api(params) {
+  let r;
+  try { r = await fetch('/api/youtube?' + new URLSearchParams(params)); } catch (e) { throw new Error('인터넷 연결을 확인해 주세요.'); }
+  let body = null;
+  try { body = await r.json(); } catch (e) { /* JSON이 아님 */ }
+  if (!body) throw new Error('서버 함수에 연결하지 못했어요. 실제 채널 모드는 Vercel에 배포한 주소에서 써 주세요.');
+  if (!r.ok) throw new Error(body.error || '불러오지 못했어요.');
+  return body;
+}
+async function loadChannel() {
+  const d = S.real;
+  if (d.loading) return;
+  d.loading = true; d.error = ''; render();
+  try {
+    const out = await api({ mode: 'channel', handle: S.handle, max: 300 });
+    d.channel = out.channel; d.videos = out.videos; d.units = out.units; d.loadedAt = new Date();
+  } catch (e) { d.error = e.message; }
+  d.loading = false; render();
+}
+async function loadBuzz() {
+  const dict = dictFor('real');
+  const B = S.buzz;
+  if (B.loading || !dict.length) return;
+  B.loading = true; B.error = ''; render();
+  const res = {};
+  let units = 0;
+  const own = S.real.channel ? S.real.channel.id : null;
+  for (const a of dict) {
+    try {
+      const q = (a.name + ' ' + B.kw).trim();
+      const out = await api({ mode: 'search', q, days: 7 });
+      units += out.units;
+      const vids = out.videos;
+      const offViews = vids.filter((v) => own && v.channelId === own).reduce((s, v) => s + (v.views || 0), 0);
+      const total = vids.reduce((s, v) => s + (v.views || 0), 0);
+      const now = Date.now();
+      res[a.name] = {
+        count: vids.length, views: total, official: total ? offViews / total : 0,
+        top: vids.filter((v) => !own || v.channelId !== own).sort((x, y) => (y.views || 0) - (x.views || 0)).slice(0, 2)
+          .map((v) => ({ id: v.id, title: v.title, ch: v.channelTitle, days: Math.max(1, Math.ceil((now - new Date(v.publishedAt)) / DAY)), views: v.views || 0, thumb: v.thumb })),
+      };
+    } catch (e) { B.error = `${a.name}: ${e.message}`; break; }
+  }
+  if (!own) B.error = (B.error ? B.error + ' / ' : '') + '공식 채널을 먼저 불러오면 공식/팬 비율을 나눠서 볼 수 있어요.';
+  B.real = res; B.units = units; B.loadedAt = new Date(); B.kwLoaded = B.kw; B.loading = false; render();
+}
+
+/* ---------- 이벤트 ---------- */
+function setMode(m) {
+  S.mode = m; store.set('mode', m); S.artist = 'all'; S.type = 'all'; S.limit = 20;
+  if (m === 'real' && !S.real.videos.length && !S.real.loading && !S.real.error) loadChannel();
+  render();
+}
+function editDict(fn) { const d = dictFor(S.mode).map((x) => ({ ...x })); fn(d); store.set('dict.' + S.mode, d); }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  const ds = t.dataset;
+  if (ds.tab) { S.tab = ds.tab; S.limit = 20; render(); window.scrollTo(0, 0); return; }
+  if (ds.go) { S.tab = ds.go; render(); window.scrollTo(0, 0); return; }
+  if (ds.mode) { setMode(ds.mode); return; }
+  if (ds.period !== undefined) { S.period = +ds.period; S.limit = 20; render(); return; }
+  if (ds.group) { S.groupBy = ds.group; render(); return; }
+  if (ds.sort) { S.sort = ds.sort; render(); return; }
+  if ('more' in ds) { S.limit += 20; render(); return; }
+  if (ds.kw !== undefined) { S.buzz.kw = ds.kw; render(); return; }
+  if ('buzz' in ds) { loadBuzz(); return; }
+  if ('load' in ds) { const h = document.getElementById('handle'); if (h) { S.handle = h.value.trim(); store.set('handle', S.handle); } loadChannel(); return; }
+  if ('resetOvr' in ds) { if (confirm('직접 고친 분류를 모두 되돌릴까요?')) { store.set('ovr.' + S.mode, {}); render(); } return; }
+  if ('dictAdd' in ds) { editDict((d) => d.push({ name: '새 아티스트', aliases: [] })); render(); return; }
+  if (ds.dictDel !== undefined) { editDict((d) => d.splice(+ds.dictDel, 1)); render(); return; }
+  if ('dictExample' in ds) {
+    editDict((d) => EXAMPLE_DICT.forEach((x) => { if (!d.some((y) => y.name === x.name)) d.push({ ...x }); }));
+    render(); return;
+  }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  const ds = t.dataset;
+  if (ds.f) { S[ds.f] = t.value; S.limit = 20; render(); return; }
+  if (ds.ovr) {
+    const o = overridesFor(S.mode);
+    o[ds.id] = { ...(o[ds.id] || {}), [ds.ovr]: t.value };
+    store.set('ovr.' + S.mode, o); render(); return;
+  }
+  if (ds.dict) {
+    editDict((d) => {
+      const x = d[+ds.i]; if (!x) return;
+      if (ds.dict === 'name') x.name = t.value.trim() || x.name;
+      else x.aliases = t.value.split(',').map((s) => s.trim()).filter(Boolean);
+    });
+    render(); return;
+  }
+  if (t.id === 'handle') { S.handle = t.value.trim(); store.set('handle', S.handle); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'handle') { S.handle = e.target.value.trim(); store.set('handle', S.handle); loadChannel(); } });
+
+S.fake = makeFake();
+if (S.mode === 'real') loadChannel();
+render();
+</script>
+</body>
+</html>
