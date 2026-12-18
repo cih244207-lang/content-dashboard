@@ -6,6 +6,8 @@
 //
 // 사용량(하루 무료 10,000): 채널 찾기 1, 영상 목록 50개당 1, 통계 50개당 1, 검색 1회 100.
 
+// 로그인한 사람만 쓸 수 있어요 (api/_auth.js).
+const auth = require('./_auth');
 const API = 'https://www.googleapis.com/youtube/v3/';
 
 async function yt(path, params, key) {
@@ -94,7 +96,24 @@ async function searchVideos(q, days, key) {
   return { q, days, videos, units: 100 + Math.ceil(ids.length / 50) };
 }
 
+// 같은 요청을 반복해도 사용량이 늘지 않게 서버 함수 안에 잠시 기억해 둬요.
+// (Vercel 공용 캐시는 로그인 안 한 사람에게도 응답을 줄 수 있어서 쓰지 않아요.)
+const memo = new Map();
+async function cached(id, ms, fn) {
+  const hit = memo.get(id);
+  if (hit && Date.now() - hit.at < ms) return hit.value;
+  const value = await fn();
+  memo.set(id, { at: Date.now(), value });
+  if (memo.size > 100) memo.delete(memo.keys().next().value);
+  return value;
+}
+
 module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (!auth.isLoggedIn(req)) {
+    res.status(401).json({ error: '로그인이 필요해요.', code: 'login' });
+    return;
+  }
   const key = process.env.YOUTUBE_API_KEY;
   if (!key) {
     res.status(500).json({ error: 'Vercel 환경 변수 YOUTUBE_API_KEY가 없어요. 설정 후 다시 배포해 주세요.', code: 'no_key' });
@@ -109,8 +128,7 @@ module.exports = async function handler(req, res) {
         return;
       }
       const max = Math.min(Math.max(parseInt(q.max, 10) || 300, 50), 500);
-      const out = await channelVideos(handle, max, key);
-      res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=600');
+      const out = await cached(`ch:${handle.toLowerCase()}:${max}`, 3600e3, () => channelVideos(handle, max, key));
       res.status(200).json(out);
       return;
     }
@@ -121,8 +139,7 @@ module.exports = async function handler(req, res) {
         return;
       }
       const days = Math.min(Math.max(parseInt(q.days, 10) || 7, 1), 30);
-      const out = await searchVideos(text, days, key);
-      res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=3600');
+      const out = await cached(`s:${text.toLowerCase()}:${days}`, 86400e3, () => searchVideos(text, days, key));
       res.status(200).json(out);
       return;
     }
