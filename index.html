@@ -92,6 +92,19 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;height:64px;background:var(--sur
 nav.tabs button{border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;line-height:16px;font-weight:500;color:var(--ink-muted);cursor:pointer}
 nav.tabs button[aria-current="page"]{color:var(--brand);font-weight:700}
 nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* 로그인 */
+body.locked #banner, body.locked nav.tabs, body.locked #app{display:none}
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px var(--space-4)}
+#login[hidden]{display:none}
+.login-card{width:100%;max-width:380px;background:var(--surface-0);border:1px solid var(--line);border-radius:var(--radius-md);padding:28px 24px;display:flex;flex-direction:column;gap:16px}
+.login-mark{width:44px;height:44px;border-radius:var(--radius-md);background:var(--brand);display:flex;align-items:center;justify-content:center}
+.login-mark svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.login-card h1{font-size:22px;line-height:30px}
+.login-card p{margin:0}
+.pw-wrap{position:relative}
+.pw-wrap .f{padding-right:64px}
+.pw-wrap button{position:absolute;right:4px;top:4px;height:36px;padding:0 10px;border:none;background:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer}
+.local-note{background:var(--surface-0);border-bottom:1px solid var(--line);color:var(--ink-muted);font-size:12px;line-height:16px;text-align:center;padding:4px var(--space-4)}
 @media (min-width:768px){
   nav.tabs{position:sticky;top:0;bottom:auto;height:56px;border-top:none;border-bottom:1px solid var(--line);grid-template-columns:repeat(4,140px);justify-content:center}
   nav.tabs button{flex-direction:row;gap:6px;font-size:14px}
@@ -102,7 +115,24 @@ nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1
 }
 </style>
 </head>
-<body>
+<body class="locked">
+<section id="login" aria-labelledby="login-title">
+  <form class="login-card" id="login-form" novalidate>
+    <div class="login-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-6"/></svg></div>
+    <div>
+      <p class="eyebrow">팀 전용</p>
+      <h1 id="login-title">콘텐츠 성과 비교 대시보드</h1>
+    </div>
+    <p class="small muted">공식 채널 영상 성과를 아티스트별·유형별로 비교해요. 팀 공용 비밀번호를 넣어 주세요.</p>
+    <label class="fl">비밀번호
+      <span class="pw-wrap"><input class="f" id="pw" type="password" autocomplete="current-password" required><button type="button" id="pw-toggle" aria-pressed="false">보기</button></span>
+    </label>
+    <div class="err" id="login-err" role="alert" hidden></div>
+    <button class="btn" id="login-btn" type="submit">로그인</button>
+    <p class="small muted">비밀번호는 팀 담당자에게 물어보세요. 로그인은 이 기기에서 7일 동안 유지돼요.</p>
+  </form>
+</section>
+<div id="local-note"></div>
 <div id="banner"></div>
 <nav class="tabs" aria-label="주요 화면">
   <button data-tab="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>대시보드</button>
@@ -458,6 +488,7 @@ function renderLoad() {
       <div class="chips"><button class="btn2" data-dict-add>+ 아티스트 추가</button>${S.mode === 'real' ? '<button class="btn2" data-dict-example>FNC 예시 넣기</button>' : ''}</div>
       ${S.mode === 'real' ? '<p class="small muted" style="margin:0">예시는 참고용이에요. 현재 소속 아티스트와 표기는 직접 확인해 고쳐 주세요.</p>' : ''}
     </div>
+    ${document.getElementById('local-note').innerHTML ? '' : '<button class="btn2" data-logout>로그아웃</button>'}
   </div>`;
 }
 function render() {
@@ -474,6 +505,7 @@ async function api(params) {
   let body = null;
   try { body = await r.json(); } catch (e) { /* JSON이 아님 */ }
   if (!body) throw new Error('서버 함수에 연결하지 못했어요. 실제 채널 모드는 Vercel에 배포한 주소에서 써 주세요.');
+  if (r.status === 401 && body.code === 'login') { showLogin('로그인이 풀렸어요. 다시 로그인해 주세요.'); throw new Error('로그인이 필요해요.'); }
   if (!r.ok) throw new Error(body.error || '불러오지 못했어요.');
   return body;
 }
@@ -540,6 +572,7 @@ document.addEventListener('click', (e) => {
   if ('resetOvr' in ds) { if (confirm('직접 고친 분류를 모두 되돌릴까요?')) { store.set('ovr.' + S.mode, {}); render(); } return; }
   if ('dictAdd' in ds) { editDict((d) => d.push({ name: '새 아티스트', aliases: [] })); render(); return; }
   if (ds.dictDel !== undefined) { editDict((d) => d.splice(+ds.dictDel, 1)); render(); return; }
+  if ('logout' in ds) { logout(); return; }
   if ('dictExample' in ds) {
     editDict((d) => EXAMPLE_DICT.forEach((x) => { if (!d.some((y) => y.name === x.name)) d.push({ ...x }); }));
     render(); return;
@@ -566,9 +599,73 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'handle') { S.handle = e.target.value.trim(); store.set('handle', S.handle); loadChannel(); } });
 
-S.fake = makeFake();
-if (S.mode === 'real') loadChannel();
-render();
+/* ---------- 로그인 ---------- */
+// 비밀번호 확인은 서버 함수(/api/login)가 해요. 화면 코드에는 비밀번호가 없어요.
+let started = false;
+async function loginApi(body) {
+  const r = await fetch('/api/login', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* JSON이 아님 = 서버 함수 없음 */ }
+  return j;
+}
+function showLogin(msg) {
+  document.body.classList.add('locked');
+  document.getElementById('login').hidden = false;
+  const err = document.getElementById('login-err');
+  err.textContent = msg || ''; err.hidden = !msg;
+  const pw = document.getElementById('pw'), tg = document.getElementById('pw-toggle');
+  pw.type = 'password'; tg.textContent = '보기'; tg.setAttribute('aria-pressed', 'false');
+  S.real ={ channel: null, videos: [], loadedAt: null, units: 0, loading: false, error: '' };
+  S.buzz.real = {};
+  setTimeout(() => document.getElementById('pw').focus(), 0);
+}
+function startApp() {
+  document.body.classList.remove('locked');
+  document.getElementById('login').hidden = true;
+  if (!started) { started = true; S.fake = makeFake(); }
+  if (S.mode === 'real' && !S.real.videos.length) loadChannel();
+  render();
+}
+async function checkLogin() {
+  let j = null;
+  try { j = await loginApi(); } catch (e) { /* 연결 안 됨 */ }
+  if (!j) {
+    // 로컬 미리보기처럼 서버 함수가 없는 곳. 실제 데이터는 서버가 막으니 가짜 데이터로만 열어요.
+    document.getElementById('local-note').innerHTML = '<div class="local-note">로컬 미리보기라 로그인을 건너뛰었어요. 배포 주소에서는 로그인 화면이 먼저 나와요.</div>';
+    startApp(); return;
+  }
+  if (j.ok) { startApp(); return; }
+  showLogin(j.code === 'no_password' ? j.error : '');
+  if (j.code === 'no_password') { document.getElementById('pw').disabled = true; document.getElementById('login-btn').disabled = true; }
+}
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pw = document.getElementById('pw');
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('login-err');
+  if (!pw.value) { err.textContent = '비밀번호를 넣어 주세요.'; err.hidden = false; pw.focus(); return; }
+  btn.disabled = true; btn.textContent = '확인하는 중…'; err.hidden = true;
+  let j = null;
+  try { j = await loginApi({ password: pw.value }); } catch (e2) { /* 연결 안 됨 */ }
+  btn.disabled = false; btn.textContent = '로그인';
+  if (j && j.ok) { pw.value = ''; startApp(); return; }
+  err.textContent = (j && j.error) || '서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'; err.hidden = false;
+  pw.select();
+});
+document.getElementById('pw-toggle').addEventListener('click', (e) => {
+  const pw = document.getElementById('pw');
+  const show = pw.type === 'password';
+  pw.type = show ? 'text' : 'password';
+  e.currentTarget.textContent = show ? '숨기기' : '보기';
+  e.currentTarget.setAttribute('aria-pressed', String(show));
+});
+async function logout() {
+  try { await loginApi({ logout: true }); } catch (e) { /* 무시 */ }
+  S.tab = 'dash';
+  showLogin('');
+}
+
+checkLogin();
 </script>
 </body>
 </html>
